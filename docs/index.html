@@ -517,6 +517,29 @@ Responde SOLO un JSON válido sin markdown con las claves que encuentres:
       const mWebId = texto.match(/WEB\s*ID[:\s]+([A-Z0-9\-]+)/i);
       if (mWebId) res.web_id = mWebId[1];
 
+      // 5) Asociacion inteligente por etiqueta impresa (ej. "Orden: 1234", "Caja: 02", "Sucursal: 10")
+      const REGLAS_ETIQUETAS = [
+        { rx: /(?:N[O°.]?\s*(?:DE\s+)?)?(?:ORDEN|ORD|PEDIDO)\s*[:.#\-]*\s*([A-Z0-9\-]{2,30})/i, keys: ['numero_orden', 'id_pedido', 'folio', 'ticket'] },
+        { rx: /(?:N[O°.]?\s*(?:DE\s+)?)?(?:TICKET|TKT)\s*[:.#\-]*\s*([A-Z0-9\-]{3,35})/i, keys: ['ticket', 'folio'] },
+        { rx: /(?:N[O°.]?\s*(?:DE\s+)?)?(?:FOLIO(?:\s+DE\s+FACTURA)?|FOL\.?\s*VTA)\s*[:.#\-]*\s*([A-Z0-9\-]{3,35})/i, keys: ['folio', 'folio_venta', 'folio_factura', 'ticket'] },
+        { rx: /(?:SUCURSAL|SUC|TIENDA|RESTAURANTE|RES|COMPLEJO)\s*[:.#\-]*\s*([A-Z0-9\-]{1,20})/i, keys: ['sucursal', 'id_tienda'] },
+        { rx: /(?:CAJA|REG|TERMINAL|POSICI[OÓ]N)\s*[:.#\-]*\s*(\d{1,4})/i, keys: ['numero_caja'] },
+        { rx: /(?:OPERACI[OÓ]N|TRANS(?:ACCI[OÓ]N)?)\s*[:.#\-]*\s*(\d{2,15})/i, keys: ['numero_operacion'] },
+        { rx: /(?:ESTACI[OÓ]N|EESS|ES)\s*[:.#\-]*\s*([A-Z]?\d{3,6})/i, keys: ['estacion'] },
+        { rx: /(?:C[OÓ]DIGO\s+(?:DE\s+)?FACTURA(?:CI[OÓ]N)?|TOKEN)\s*[:.#\-]*\s*([A-Z0-9\-\s]{6,30})/i, keys: ['codigo_facturacion'] },
+        { rx: /(?:PERMISO\s+CRE|CRE)\s*[:.#\-]*\s*(PL\/[A-Z0-9\/]+)/i, keys: ['permiso_cre'] },
+        { rx: /(?:FORMA\s+DE\s+PAGO|M[EÉ]TODO\s+DE\s+PAGO)\s*[:.\-]*\s*(EFECTIVO|TARJETA(?:\s+DE\s+(?:CR[EÉ]DITO|D[EÉ]BITO))?|D[EÉ]BITO|CR[EÉ]DITO|TRANSFERENCIA)/i, keys: ['metodo_pago'] }
+      ];
+
+      for (const regla of REGLAS_ETIQUETAS) {
+        const m = texto.match(regla.rx);
+        if (!m || !m[1]) continue;
+        const valor = m[1].trim();
+        for (const k of regla.keys) {
+          if (!res[k]) res[k] = valor;
+        }
+      }
+
       return res;
     }
 
