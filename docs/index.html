@@ -12,7 +12,7 @@
     :root { --bg:#0f172a; --card:#1e293b; --txt:#f8fafc; --muted:#94a3b8; --pri:#2563eb; --ok:#16a34a; --brd:#334155; }
     * { box-sizing:border-box; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin:0; background:var(--bg); color:var(--txt); padding:14px; max-width:480px; margin-inline:auto; }
-    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; }
     h1 { font-size:1.25rem; margin:0; }
     .card { background:var(--card); border:1px solid var(--brd); border-radius:16px; padding:14px; margin-bottom:14px; }
     label { display:block; font-size:.82rem; color:var(--muted); margin:10px 0 4px; }
@@ -21,7 +21,7 @@
     .btn.cam { background:#0284c7; margin-top:0; display:flex; align-items:center; justify-content:center; gap:8px; }
     .btn.ok { background:var(--ok); }
     .btn.sec { background:#334155; }
-    .btn.sm { padding:8px 10px; font-size:.85rem; margin-top:0; width:auto; }
+    .btn.sm { padding:7px 10px; font-size:.82rem; margin-top:0; width:auto; }
     .row { display:flex; gap:8px; margin-top:10px; }
     .row > * { flex:1; }
     #foto { display:none; }
@@ -31,15 +31,19 @@
     .item-info { font-size:.88rem; line-height:1.35; }
     .item-sub { font-size:.78rem; color:var(--muted); }
     .del { background:transparent; border:0; color:#f87171; font-size:1.1rem; cursor:pointer; padding:4px 8px; }
-    .ayuda-btn { background:#334155; color:#cbd5e1; border:0; border-radius:99px; width:26px; height:26px; font-weight:700; cursor:pointer; }
-    #ayudaBox { display:none; font-size:.8rem; color:#93c5fd; background:#0b1220; padding:10px; border-radius:10px; margin-top:8px; line-height:1.4; }
+    .ayuda-btn { background:#334155; color:#cbd5e1; border:0; border-radius:99px; min-width:28px; height:28px; font-weight:700; cursor:pointer; padding:0 8px; font-size:.82rem; }
+    #ayudaBox, #rawOcr { display:none; font-size:.78rem; color:#93c5fd; background:#0b1220; padding:10px; border-radius:10px; margin-top:8px; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
     #ayudaBox a { color:#60a5fa; }
+    .link-mini { background:none; border:0; color:#94a3b8; font-size:.78rem; text-decoration:underline; cursor:pointer; display:block; margin:4px auto 0; }
   </style>
 </head>
 <body>
   <div class="top">
     <h1>Nuevo Ticket</h1>
-    <button class="ayuda-btn" onclick="toggleAyuda()" title="Guía rápida">?</button>
+    <div style="display:flex; gap:6px;">
+      <button class="ayuda-btn" onclick="configurarGemini()" title="Mejorar lectura con Gemini Vision">⚡ IA</button>
+      <button class="ayuda-btn" onclick="toggleAyuda()" title="Guía rápida">?</button>
+    </div>
   </div>
 
   <div class="card">
@@ -47,6 +51,8 @@
     <button class="btn cam" onclick="document.getElementById('foto').click()">📷 Tomar o subir foto</button>
     <img id="preview" alt="Ticket" />
     <div id="estadoOcr"></div>
+    <button id="btnVerRaw" class="link-mini" style="display:none;" onclick="toggleRaw()">Ver texto leído</button>
+    <pre id="rawOcr"></pre>
 
     <label for="buscarComercio">Comercio</label>
     <input id="buscarComercio" type="search" placeholder="Buscar comercio..." oninput="filtrarComercios()" style="margin-bottom:6px;" />
@@ -73,6 +79,7 @@
   <script>
     const STORAGE_TICKETS = 'facturador_tickets_v1';
     const STORAGE_TIENDAS = 'facturador_tiendas_extra_v1';
+    const STORAGE_GEMINI = 'facturador_gemini_key_v1';
     let catalogo = {};
 
     const ETIQUETAS = {
@@ -104,6 +111,46 @@
       total: 'Total'
     };
 
+    const DETECTORES_COMERCIO = [
+      ['farmacias_del_ahorro', /fahorro|farmacias\s+del\s+ahorro|\bitu[:\s]/i],
+      ['farmacias_benavides', /benavides/i],
+      ['farmacias_guadalajara', /farmacias\s+guadalajara|fragua/i],
+      ['pemex_franquicia', /mas\s+gas|pemex|mga-960808/i],
+      ['orsan_mobil', /orsan|\bmobil\b|ono950727/i],
+      ['oxxo_gas', /oxxo\s+gas/i],
+      ['oxxo', /\boxxo\b|fol\.?\s*vta/i],
+      ['petro_7', /petro[\s\-]?7|petro\s+seven/i],
+      ['7_eleven', /7[\s\-]?eleven/i],
+      ['heb', /\bh-?e-?b\b/i],
+      ['soriana', /soriana/i],
+      ['walmart', /walmart|aurrera|sam'?s\s+club/i],
+      ['costco', /costco/i],
+      ['home_depot', /home\s+depot/i],
+      ['s_mart', /\bs-?mart\b/i],
+      ['merco', /\bmerco\b/i],
+      ['lefties', /lefties/i],
+      ['liverpool', /liverpool/i],
+      ['suburbia', /suburbia/i],
+      ['autozone', /autozone/i],
+      ['office_depot', /office\s+depot/i],
+      ['tim_hortons', /tim\s+hortons/i],
+      ['mcdonalds', /mcdonald/i],
+      ['el_pollo_loco', /pollo\s+loco/i],
+      ['alsea_fastfood', /starbucks|burger\s+king|domino'?s/i],
+      ['alsea_restaurantes', /\bvips\b|chili'?s|italianni/i],
+      ['kfc', /\bkfc\b|kentucky/i],
+      ['little_caesars', /little\s+caesar/i],
+      ['toks', /\btoks\b/i],
+      ['sanborns', /sanborns/i],
+      ['wingstop', /wingstop/i],
+      ['las_alitas', /las\s+alitas/i],
+      ['cinepolis', /cin[eé]polis/i],
+      ['cinemex', /cinemex/i],
+      ['petco', /\bpetco\b/i],
+      ['krispy_kreme', /krispy\s+kreme/i],
+      ['caffenio', /caffenio/i]
+    ];
+
     async function iniciar() {
       try {
         const res = await fetch('./catalogo_portales.json?v=' + Date.now());
@@ -113,7 +160,6 @@
       }
       const extra = JSON.parse(localStorage.getItem(STORAGE_TIENDAS) || '{}');
       catalogo = { ...catalogo, ...extra };
-
       filtrarComercios();
       renderLista();
     }
@@ -155,6 +201,27 @@
     function toggleAyuda() {
       const box = document.getElementById('ayudaBox');
       box.style.display = box.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function toggleRaw() {
+      const box = document.getElementById('rawOcr');
+      box.style.display = box.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function configurarGemini() {
+      const actual = localStorage.getItem(STORAGE_GEMINI) || '';
+      const nueva = prompt(
+        'Opcional: pega tu API Key de Google Gemini para lectura con IA (~99% precisión).\nDéjalo vacío para usar el lector local gratis:',
+        actual
+      );
+      if (nueva === null) return;
+      if (nueva.trim()) {
+        localStorage.setItem(STORAGE_GEMINI, nueva.trim());
+        alert('Gemini Vision activado para tus fotos.');
+      } else {
+        localStorage.removeItem(STORAGE_GEMINI);
+        alert('Usando lector OCR local.');
+      }
     }
 
     function renderCampos() {
@@ -199,6 +266,63 @@
       }
     }
 
+    function preprocesarImagen(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1600;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          // Aumenta contraste en escala de grises para tickets termicos
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const c = g < 150 ? Math.max(0, g * 0.7) : Math.min(255, g * 1.15);
+            d[i] = d[i + 1] = d[i + 2] = c;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.92);
+        };
+        img.onerror = () => resolve(file);
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result.split(',')[1]);
+        r.readAsDataURL(file);
+      });
+    }
+
+    async function leerConGemini(file, apiKey) {
+      const b64 = await fileToBase64(file);
+      const comercios = Object.keys(catalogo).join(', ');
+      const prompt = `Extrae los datos de este ticket de compra en México. Responde SOLO un JSON válido sin markdown con las claves que encuentres:
+{"comercio_clave": "una de [${comercios}] o vacio", "fecha": "YYYY-MM-DD", "total": "0.00", "portal_url": "", "itu": "", "folio": "", "ticket": "", "id_tienda": "", "numero_caja": "", "numero_operacion": "", "estacion": "", "digito_verificador": "", "web_id": "", "referencia": "", "codigo_facturacion": "", "tc": "", "tr": "", "sucursal": ""}`;
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || 'image/jpeg', data: b64 } }] }]
+        })
+      });
+      const json = await res.json();
+      const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const limpio = txt.replace(/```json|```/g, '').trim();
+      return JSON.parse(limpio);
+    }
+
     async function procesarFoto(ev) {
       const file = ev.target.files[0];
       if (!file) return;
@@ -208,48 +332,117 @@
       prev.style.display = 'block';
 
       const estado = document.getElementById('estadoOcr');
-      estado.textContent = 'Leyendo ticket...';
+      const geminiKey = localStorage.getItem(STORAGE_GEMINI);
+
+      if (geminiKey) {
+        estado.textContent = 'Leyendo ticket con IA...';
+        try {
+          const data = await leerConGemini(file, geminiKey);
+          document.getElementById('rawOcr').textContent = JSON.stringify(data, null, 2);
+          document.getElementById('btnVerRaw').style.display = 'block';
+          if (data.comercio_clave && catalogo[data.comercio_clave]) {
+            document.getElementById('buscarComercio').value = '';
+            filtrarComercios();
+            document.getElementById('comercio').value = data.comercio_clave;
+            renderCampos();
+          }
+          for (const [k, v] of Object.entries(data)) {
+            const el = document.getElementById('f_' + k);
+            if (el && v) el.value = v;
+          }
+          estado.textContent = 'Lectura con IA lista. Revisa los datos.';
+          return;
+        } catch (e) {
+          estado.textContent = 'Fallo IA, intentando lector local...';
+        }
+      }
 
       if (typeof Tesseract === 'undefined') {
         estado.textContent = 'OCR no disponible; captura los datos abajo.';
         return;
       }
 
+      estado.textContent = 'Mejorando imagen y leyendo...';
       try {
-        const { data: { text } } = await Tesseract.recognize(file, 'spa', {
+        const procesada = await preprocesarImagen(file);
+        const { data: { text } } = await Tesseract.recognize(procesada, 'spa', {
           logger: (m) => {
             if (m.status === 'recognizing text') {
               estado.textContent = `Leyendo ticket... ${Math.round(m.progress * 100)}%`;
             }
           }
         });
+        document.getElementById('rawOcr').textContent = text;
+        document.getElementById('btnVerRaw').style.display = 'block';
         autollenarDesdeTexto(text);
-        estado.textContent = 'Lectura lista. Revisa los datos.';
+        estado.textContent = 'Lectura lista. Revisa los datos (toca "Ver texto leído" si falta algo).';
       } catch (err) {
         estado.textContent = 'No se pudo leer la imagen; captura manualmente.';
       }
     }
 
     function autollenarDesdeTexto(texto) {
-      const setVal = (clave, val) => {
-        const el = document.getElementById('f_' + clave);
-        if (el && val) el.value = val;
-      };
-
-      const mFecha = texto.match(/(\d{2})[\/\-](\d{2})[\/\-](\d{2,4})/);
-      if (mFecha) {
-        const anio = mFecha[3].length === 2 ? '20' + mFecha[3] : mFecha[3];
-        setVal('fecha', `${anio}-${mFecha[2]}-${mFecha[1]}`);
+      // 1) Auto-detectar comercio si coincide con el texto
+      for (const [clave, regex] of DETECTORES_COMERCIO) {
+        if (regex.test(texto) && catalogo[clave]) {
+          document.getElementById('buscarComercio').value = '';
+          filtrarComercios();
+          document.getElementById('comercio').value = clave;
+          renderCampos();
+          break;
+        }
       }
 
-      const mTotal = texto.match(/TOTAL[\s:A-Z$]*([\d,]+\.\d{2})/i) || texto.match(/\$\s*([\d,]+\.\d{2})/);
-      if (mTotal) setVal('total', mTotal[1].replace(/,/g, ''));
+      const setVal = (clave, val) => {
+        const el = document.getElementById('f_' + clave);
+        if (el && val && !el.value) el.value = val;
+      };
 
+      // 2) Fechas: dd/mes/yyyy (ej. 29/may/2026), yyyy-mm-dd o dd/mm/yyyy
+      const MESES = { ene:'01', feb:'02', mar:'03', abr:'04', may:'05', jun:'06', jul:'07', ago:'08', sep:'09', oct:'10', nov:'11', dic:'12' };
+      const mMesTxt = texto.match(/(\d{1,2})[\/\-]([a-z]{3})[\/\-](\d{2,4})/i);
+      const mIso = texto.match(/(\d{4})[\/\-](\d{2})[\/\-](\d{2})/);
+      const mNum = texto.match(/(\d{2})[\/\-](\d{2})[\/\-](\d{2,4})/);
+      if (mMesTxt && MESES[mMesTxt[2].toLowerCase()]) {
+        const d = mMesTxt[1].padStart(2, '0');
+        const y = mMesTxt[3].length === 2 ? '20' + mMesTxt[3] : mMesTxt[3];
+        setVal('fecha', `${y}-${MESES[mMesTxt[2].toLowerCase()]}-${d}`);
+      } else if (mIso) {
+        setVal('fecha', `${mIso[1]}-${mIso[2]}-${mIso[3]}`);
+      } else if (mNum) {
+        const y = mNum[3].length === 2 ? '20' + mNum[3] : mNum[3];
+        setVal('fecha', `${y}-${mNum[2]}-${mNum[1]}`);
+      }
+
+      // 3) Total: prioriza TOTAL A PAGAR / VENTA TOTAL / ultimo TOTAL (evita TOTAL BASE / SUBTOTAL)
+      const mTotalPagar = texto.match(/(?:TOTAL\s+A\s+PAGAR|VENTA\s+TOTAL|IMPORTE\s+TOTAL)[\s:$MXN]*([\d,]+\.\d{2})/i);
+      const totales = [...texto.matchAll(/(?<!SUB)(?:^|\n|\s)TOTAL(?!\s+BASE)[\s:$MXN]*([\d,]+\.\d{2})/gi)];
+      if (mTotalPagar) {
+        setVal('total', mTotalPagar[1].replace(/,/g, ''));
+      } else if (totales.length) {
+        setVal('total', totales[totales.length - 1][1].replace(/,/g, ''));
+      }
+
+      // 4) URLs y codigos comunes
       const mUrl = texto.match(/https?:\/\/[^\s]+/i);
       if (mUrl) setVal('portal_url', mUrl[0]);
 
-      const mItu = texto.match(/ITU[:\s]+([A-Za-z0-9\-]+)/i);
+      const mItu = texto.match(/ITU[:\s]+([A-Za-z0-9\-]{8,})/i);
       if (mItu) setVal('itu', mItu[1]);
+
+      const mEst = texto.match(/(?:EESS|ES|ESTACI[OÓ]N)[:.\s]+(\d{3,6})/i);
+      if (mEst) setVal('estacion', mEst[1]);
+
+      const mDv = texto.match(/(?:D[IÍ]GITO\s+VERIFICADOR|\bDV)[:\s]+(\d{2,4})/i);
+      if (mDv) setVal('digito_verificador', mDv[1]);
+
+      const mRef = texto.match(/\bRef[:\s]+(\d{8,})/i);
+      if (mRef) setVal('referencia', mRef[1]);
+
+      const mTc = texto.match(/\bTC[#:\s]+(\d{15,25})/i);
+      if (mTc) setVal('tc', mTc[1]);
+      const mTr = texto.match(/\bTR[#:\s]+(\d{2,6})/i);
+      if (mTr) setVal('tr', mTr[1]);
 
       const mLefties = texto.match(/(\d{5})\s+(\d{6})\s+(\d{2})/);
       if (mLefties) {
@@ -264,10 +457,11 @@
       const mCod = texto.match(/([A-Z0-9]{5}\s+[A-Z0-9]{5}\s+[A-Z0-9]{5}\s+[A-Z0-9]{5})/);
       if (mCod) setVal('codigo_facturacion', mCod[1]);
 
-      const mFolio = texto.match(/(?:FOLIO|FOL\.VTA|TICKET)[:\s#]+([A-Z0-9\-]+)/i);
+      const mFolio = texto.match(/(?:FOLIO|FOL\.?\s*VTA|TICKET)[:\s#]+([A-Z0-9\-]{4,})/i);
       if (mFolio) {
         setVal('folio', mFolio[1]);
         setVal('folio_venta', mFolio[1]);
+        setVal('ticket', mFolio[1]);
       }
 
       const mWebId = texto.match(/WEB\s*ID[:\s]+([A-Z0-9\-]+)/i);
@@ -311,6 +505,8 @@
       document.querySelectorAll('#campos input').forEach((el) => el.value = '');
       document.getElementById('preview').style.display = 'none';
       document.getElementById('estadoOcr').textContent = '';
+      document.getElementById('btnVerRaw').style.display = 'none';
+      document.getElementById('rawOcr').style.display = 'none';
 
       if (clave === '_nuevo') iniciar();
       else renderLista();
