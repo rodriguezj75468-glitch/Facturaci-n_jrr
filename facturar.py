@@ -34,6 +34,33 @@ def leer_json(ruta, defecto=None):
     return json.loads(ruta.read_text(encoding="utf-8"))
 
 
+def cargar_tickets(ruta):
+    """Lee tickets desde .json o desde un .txt por bloques '=== TICKET ==='."""
+    archivo = Path(ruta)
+    if not archivo.exists():
+        sys.exit(f"No encuentro el archivo: {archivo}")
+    if archivo.suffix.lower() != ".txt":
+        return leer_json(archivo)
+
+    tickets = []
+    for bloque in archivo.read_text(encoding="utf-8").split("=== TICKET ==="):
+        bloque = bloque.strip()
+        if not bloque:
+            continue
+        ticket = {}
+        for linea in bloque.splitlines():
+            if ":" not in linea:
+                continue
+            clave, valor = linea.split(":", 1)
+            clave = clave.strip().lower().replace(" ", "_")
+            valor = valor.strip()
+            if valor:
+                ticket[clave] = valor
+        if ticket:
+            tickets.append(ticket)
+    return tickets
+
+
 def limpiar(texto):
     return re.sub(r"[^A-Za-z0-9_-]+", "-", str(texto)).strip("-")
 
@@ -78,7 +105,7 @@ def procesar_ticket(context, modulo, ticket, datos, carpeta_salida):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tickets", default="tickets.json", help="archivo exportado del iPhone")
+    ap.add_argument("--tickets", default="tickets.json", help="archivo .json o .txt con los tickets")
     ap.add_argument("--config", default="config.json", help="tus datos fiscales")
     ap.add_argument("--salida", default="facturas", help="carpeta donde se guardan XML y PDF")
     ap.add_argument("--solo", help="procesar solo un comercio (ej. liverpool)")
@@ -98,7 +125,7 @@ def main():
                 return
 
             datos = leer_json(args.config)
-            tickets = leer_json(args.tickets)
+            tickets = cargar_tickets(args.tickets)
             estado = leer_json(ARCHIVO_ESTADO, defecto={})
 
             pendientes = []
