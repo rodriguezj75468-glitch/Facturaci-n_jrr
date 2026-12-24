@@ -287,6 +287,7 @@
 
       for (const item of (info.campos_ticket || [])) {
         const cClave = typeof item === 'string' ? item : item.clave_json;
+        if (cClave === 'metodo_pago') continue;
         const cEtiq = typeof item === 'string' ? (ETIQUETAS[item] || item) : item.etiqueta;
         const cTipo = typeof item === 'string'
           ? (cClave === 'fecha' ? 'date' : (cClave === 'total' ? 'number' : 'text'))
@@ -301,6 +302,21 @@
         if (cTipo === 'number') inp.step = 'any';
         cont.append(lbl, inp);
       }
+
+      const lblPago = document.createElement('label');
+      lblPago.textContent = 'Forma de pago';
+      const selPago = document.createElement('select');
+      selPago.id = 'f_metodo_pago';
+      selPago.dataset.clave = 'metodo_pago';
+      selPago.innerHTML = `
+        <option value="">-- Detectar / Elegir --</option>
+        <option value="Tarjeta de crédito (04)">Tarjeta de crédito (04)</option>
+        <option value="Tarjeta de débito (28)">Tarjeta de débito (28)</option>
+        <option value="Tarjeta (crédito/débito)">Tarjeta (crédito/débito)</option>
+        <option value="Efectivo (01)">Efectivo (01)</option>
+        <option value="Transferencia (03)">Transferencia (03)</option>
+      `;
+      cont.append(lblPago, selPago);
     }
 
     function preprocesarImagen(file) {
@@ -346,8 +362,9 @@
       );
       const comercios = Object.keys(catalogo).join(', ');
       const prompt = `Estas son ${files.length} foto(s) del mismo ticket de compra en México (pueden ser distintas partes o ángulos). Empata y enlaza la información entre todas las fotos para extraer los datos con la mayor exactitud posible.
+Para metodo_pago usa exactamente uno de: "Tarjeta de crédito (04)", "Tarjeta de débito (28)", "Tarjeta (crédito/débito)", "Efectivo (01)", "Transferencia (03)" o "".
 Responde SOLO un JSON válido sin markdown con las claves que encuentres:
-{"comercio_clave": "una de [${comercios}] o vacio", "fecha": "YYYY-MM-DD", "total": "0.00", "portal_url": "", "itu": "", "folio": "", "ticket": "", "id_tienda": "", "numero_caja": "", "numero_operacion": "", "estacion": "", "digito_verificador": "", "web_id": "", "referencia": "", "codigo_facturacion": "", "tc": "", "tr": "", "sucursal": ""}`;
+{"comercio_clave": "una de [${comercios}] o vacio", "fecha": "YYYY-MM-DD", "total": "0.00", "metodo_pago": "", "portal_url": "", "itu": "", "folio": "", "ticket": "", "id_tienda": "", "numero_caja": "", "numero_operacion": "", "estacion": "", "digito_verificador": "", "web_id": "", "referencia": "", "codigo_facturacion": "", "tc": "", "tr": "", "sucursal": ""}`;
 
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
@@ -527,9 +544,23 @@ Responde SOLO un JSON válido sin markdown con las claves que encuentres:
         { rx: /(?:OPERACI[OÓ]N|TRANS(?:ACCI[OÓ]N)?)\s*[:.#\-]*\s*(\d{2,15})/i, keys: ['numero_operacion'] },
         { rx: /(?:ESTACI[OÓ]N|EESS|ES)\s*[:.#\-]*\s*([A-Z]?\d{3,6})/i, keys: ['estacion'] },
         { rx: /(?:C[OÓ]DIGO\s+(?:DE\s+)?FACTURA(?:CI[OÓ]N)?|TOKEN)\s*[:.#\-]*\s*([A-Z0-9\-\s]{6,30})/i, keys: ['codigo_facturacion'] },
-        { rx: /(?:PERMISO\s+CRE|CRE)\s*[:.#\-]*\s*(PL\/[A-Z0-9\/]+)/i, keys: ['permiso_cre'] },
-        { rx: /(?:FORMA\s+DE\s+PAGO|M[EÉ]TODO\s+DE\s+PAGO)\s*[:.\-]*\s*(EFECTIVO|TARJETA(?:\s+DE\s+(?:CR[EÉ]DITO|D[EÉ]BITO))?|D[EÉ]BITO|CR[EÉ]DITO|TRANSFERENCIA)/i, keys: ['metodo_pago'] }
+        { rx: /(?:PERMISO\s+CRE|CRE)\s*[:.#\-]*\s*(PL\/[A-Z0-9\/]+)/i, keys: ['permiso_cre'] }
       ];
+
+      // Deteccion de forma de pago SAT (prioriza tarjeta sobre efectivo si aparecen ambos)
+      if (/TARJETA\s*(?:DE\s*)?CR[EÉ]DITO\/D[EÉ]BITO|CR[EÉ]DITO\/D[EÉ]BITO/i.test(texto)) {
+        res.metodo_pago = 'Tarjeta (crédito/débito)';
+      } else if (/TARJETA\s*(?:DE\s*)?CR[EÉ]DITO|\bT\.?\s*CR[EÉ]DITO\b|\bAMEX\b|\bVISA\s+CR[EÉ]DITO/i.test(texto)) {
+        res.metodo_pago = 'Tarjeta de crédito (04)';
+      } else if (/TARJETA\s*(?:DE\s*)?D[EÉ]BITO|\bT\.?\s*D[EÉ]BITO\b/i.test(texto)) {
+        res.metodo_pago = 'Tarjeta de débito (28)';
+      } else if (/TRANSFERENCIA|\bSPEI\b/i.test(texto)) {
+        res.metodo_pago = 'Transferencia (03)';
+      } else if (/TARJETA|\bBBVA\b|\bBANAMEX\b|\bSANTANDER\b|\bBANORTE\b|\bHSBC\b|\bVISA\b|\bMASTERCARD\b/i.test(texto)) {
+        res.metodo_pago = 'Tarjeta (crédito/débito)';
+      } else if (/\bEFECTIVO\b/i.test(texto)) {
+        res.metodo_pago = 'Efectivo (01)';
+      }
 
       for (const regla of REGLAS_ETIQUETAS) {
         const m = texto.match(regla.rx);
@@ -602,7 +633,7 @@ Responde SOLO un JSON válido sin markdown con las claves que encuentres:
         ticket.total = document.getElementById('f_total').value;
       } else {
         ticket.comercio = catalogo[clave]?.nombre || clave;
-        document.querySelectorAll('#campos input').forEach((inp) => {
+        document.querySelectorAll('#campos input, #campos select').forEach((inp) => {
           if (inp.value.trim() !== '') ticket[inp.dataset.clave] = inp.value.trim();
         });
       }
@@ -611,7 +642,7 @@ Responde SOLO un JSON válido sin markdown con las claves que encuentres:
       lista.unshift(ticket);
       localStorage.setItem(STORAGE_TICKETS, JSON.stringify(lista));
 
-      document.querySelectorAll('#campos input').forEach((el) => el.value = '');
+      document.querySelectorAll('#campos input, #campos select').forEach((el) => el.value = '');
       limpiarFotos();
 
       if (clave === '_nuevo') iniciar();
