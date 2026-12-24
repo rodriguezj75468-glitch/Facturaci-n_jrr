@@ -18,14 +18,19 @@
     label { display:block; font-size:.82rem; color:var(--muted); margin:10px 0 4px; }
     input, select { width:100%; padding:11px; border-radius:10px; border:1px solid var(--brd); background:#0b1220; color:var(--txt); font-size:1rem; }
     .btn { width:100%; padding:13px; border:0; border-radius:12px; font-size:1rem; font-weight:600; cursor:pointer; margin-top:12px; color:#fff; background:var(--pri); }
-    .btn.cam { background:#0284c7; margin-top:0; display:flex; align-items:center; justify-content:center; gap:8px; }
+    .btn.cam { background:#0284c7; margin-top:0; display:flex; align-items:center; justify-content:center; gap:6px; font-size:.92rem; padding:11px; }
     .btn.ok { background:var(--ok); }
     .btn.sec { background:#334155; }
     .btn.sm { padding:7px 10px; font-size:.82rem; margin-top:0; width:auto; }
     .row { display:flex; gap:8px; margin-top:10px; }
     .row > * { flex:1; }
-    #foto { display:none; }
-    #preview { width:100%; max-height:180px; object-fit:contain; border-radius:10px; margin-top:10px; display:none; background:#0b1220; }
+    .cam-row { display:flex; gap:8px; }
+    .cam-row > * { flex:1; }
+    #fotoCam, #fotoMulti { display:none; }
+    #thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .thumb-wrap { position:relative; width:64px; height:64px; border-radius:8px; overflow:hidden; border:1px solid var(--brd); background:#0b1220; }
+    .thumb-wrap img { width:100%; height:100%; object-fit:cover; }
+    .thumb-num { position:absolute; bottom:2px; right:4px; background:rgba(0,0,0,.7); color:#fff; font-size:.68rem; padding:1px 4px; border-radius:4px; }
     #estadoOcr { font-size:.82rem; color:#93c5fd; margin-top:8px; text-align:center; min-height:18px; }
     .item { background:#0b1220; border:1px solid var(--brd); border-radius:10px; padding:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .item-info { font-size:.88rem; line-height:1.35; }
@@ -34,7 +39,8 @@
     .ayuda-btn { background:#334155; color:#cbd5e1; border:0; border-radius:99px; min-width:28px; height:28px; font-weight:700; cursor:pointer; padding:0 8px; font-size:.82rem; }
     #ayudaBox, #rawOcr { display:none; font-size:.78rem; color:#93c5fd; background:#0b1220; padding:10px; border-radius:10px; margin-top:8px; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
     #ayudaBox a { color:#60a5fa; }
-    .link-mini { background:none; border:0; color:#94a3b8; font-size:.78rem; text-decoration:underline; cursor:pointer; display:block; margin:4px auto 0; }
+    .mini-actions { display:flex; justify-content:center; gap:12px; margin-top:4px; }
+    .link-mini { background:none; border:0; color:#94a3b8; font-size:.78rem; text-decoration:underline; cursor:pointer; }
   </style>
 </head>
 <body>
@@ -47,11 +53,19 @@
   </div>
 
   <div class="card">
-    <input id="foto" type="file" accept="image/*" capture="environment" onchange="procesarFoto(event)" />
-    <button class="btn cam" onclick="document.getElementById('foto').click()">📷 Tomar o subir foto</button>
-    <img id="preview" alt="Ticket" />
+    <input id="fotoCam" type="file" accept="image/*" capture="environment" onchange="procesarFotos(event)" />
+    <input id="fotoMulti" type="file" accept="image/*" multiple onchange="procesarFotos(event)" />
+    <div class="cam-row">
+      <button class="btn cam" onclick="document.getElementById('fotoCam').click()">📷 Tomar foto (+)</button>
+      <button class="btn cam" style="background:#0369a1;" onclick="document.getElementById('fotoMulti').click()">🖼️ Subir varias</button>
+    </div>
+
+    <div id="thumbs"></div>
     <div id="estadoOcr"></div>
-    <button id="btnVerRaw" class="link-mini" style="display:none;" onclick="toggleRaw()">Ver texto leído</button>
+    <div class="mini-actions">
+      <button id="btnVerRaw" class="link-mini" style="display:none;" onclick="toggleRaw()">Ver texto enlazado</button>
+      <button id="btnLimpiarFotos" class="link-mini" style="display:none; color:#f87171;" onclick="limpiarFotos()">Limpiar fotos</button>
+    </div>
     <pre id="rawOcr"></pre>
 
     <label for="buscarComercio">Comercio</label>
@@ -81,6 +95,7 @@
     const STORAGE_TIENDAS = 'facturador_tiendas_extra_v1';
     const STORAGE_GEMINI = 'facturador_gemini_key_v1';
     let catalogo = {};
+    let fotosActuales = []; // { file, url, texto }
 
     const ETIQUETAS = {
       id_tienda: 'ID de tienda',
@@ -208,16 +223,38 @@
       box.style.display = box.style.display === 'block' ? 'none' : 'block';
     }
 
+    function limpiarFotos() {
+      fotosActuales = [];
+      document.getElementById('thumbs').innerHTML = '';
+      document.getElementById('estadoOcr').textContent = '';
+      document.getElementById('rawOcr').textContent = '';
+      document.getElementById('rawOcr').style.display = 'none';
+      document.getElementById('btnVerRaw').style.display = 'none';
+      document.getElementById('btnLimpiarFotos').style.display = 'none';
+    }
+
+    function renderThumbs() {
+      const cont = document.getElementById('thumbs');
+      cont.innerHTML = '';
+      fotosActuales.forEach((f, idx) => {
+        const div = document.createElement('div');
+        div.className = 'thumb-wrap';
+        div.innerHTML = `<img src="${f.url}" alt="Foto ${idx + 1}" /><span class="thumb-num">#${idx + 1}</span>`;
+        cont.appendChild(div);
+      });
+      document.getElementById('btnLimpiarFotos').style.display = fotosActuales.length ? 'inline' : 'none';
+    }
+
     function configurarGemini() {
       const actual = localStorage.getItem(STORAGE_GEMINI) || '';
       const nueva = prompt(
-        'Opcional: pega tu API Key de Google Gemini para lectura con IA (~99% precisión).\nDéjalo vacío para usar el lector local gratis:',
+        'Opcional: pega tu API Key de Google Gemini para lectura con IA (~99% precisión, analiza todas las fotos juntas).\nDéjalo vacío para usar el lector local gratis:',
         actual
       );
       if (nueva === null) return;
       if (nueva.trim()) {
         localStorage.setItem(STORAGE_GEMINI, nueva.trim());
-        alert('Gemini Vision activado para tus fotos.');
+        alert('Gemini Vision activado.');
       } else {
         localStorage.removeItem(STORAGE_GEMINI);
         alert('Usando lector OCR local.');
@@ -280,7 +317,6 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
 
-          // Aumenta contraste en escala de grises para tickets termicos
           const imgData = ctx.getImageData(0, 0, w, h);
           const d = imgData.data;
           for (let i = 0; i < d.length; i += 4) {
@@ -304,40 +340,44 @@
       });
     }
 
-    async function leerConGemini(file, apiKey) {
-      const b64 = await fileToBase64(file);
+    async function leerVariasConGemini(files, apiKey) {
+      const partesImagenes = await Promise.all(
+        files.map(async (f) => ({ inline_data: { mime_type: f.type || 'image/jpeg', data: await fileToBase64(f) } }))
+      );
       const comercios = Object.keys(catalogo).join(', ');
-      const prompt = `Extrae los datos de este ticket de compra en México. Responde SOLO un JSON válido sin markdown con las claves que encuentres:
+      const prompt = `Estas son ${files.length} foto(s) del mismo ticket de compra en México (pueden ser distintas partes o ángulos). Empata y enlaza la información entre todas las fotos para extraer los datos con la mayor exactitud posible.
+Responde SOLO un JSON válido sin markdown con las claves que encuentres:
 {"comercio_clave": "una de [${comercios}] o vacio", "fecha": "YYYY-MM-DD", "total": "0.00", "portal_url": "", "itu": "", "folio": "", "ticket": "", "id_tienda": "", "numero_caja": "", "numero_operacion": "", "estacion": "", "digito_verificador": "", "web_id": "", "referencia": "", "codigo_facturacion": "", "tc": "", "tr": "", "sucursal": ""}`;
 
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || 'image/jpeg', data: b64 } }] }]
+          contents: [{ parts: [{ text: prompt }, ...partesImagenes] }]
         })
       });
       const json = await res.json();
       const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const limpio = txt.replace(/```json|```/g, '').trim();
-      return JSON.parse(limpio);
+      return JSON.parse(txt.replace(/```json|```/g, '').trim());
     }
 
-    async function procesarFoto(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
+    async function procesarFotos(ev) {
+      const nuevas = Array.from(ev.target.files || []);
+      ev.target.value = '';
+      if (!nuevas.length) return;
 
-      const prev = document.getElementById('preview');
-      prev.src = URL.createObjectURL(file);
-      prev.style.display = 'block';
+      for (const f of nuevas) {
+        fotosActuales.push({ file: f, url: URL.createObjectURL(f), texto: '' });
+      }
+      renderThumbs();
 
       const estado = document.getElementById('estadoOcr');
       const geminiKey = localStorage.getItem(STORAGE_GEMINI);
 
       if (geminiKey) {
-        estado.textContent = 'Leyendo ticket con IA...';
+        estado.textContent = `Analizando y empatando ${fotosActuales.length} foto(s) con IA...`;
         try {
-          const data = await leerConGemini(file, geminiKey);
+          const data = await leerVariasConGemini(fotosActuales.map((x) => x.file), geminiKey);
           document.getElementById('rawOcr').textContent = JSON.stringify(data, null, 2);
           document.getElementById('btnVerRaw').style.display = 'block';
           if (data.comercio_clave && catalogo[data.comercio_clave]) {
@@ -350,10 +390,10 @@
             const el = document.getElementById('f_' + k);
             if (el && v) el.value = v;
           }
-          estado.textContent = 'Lectura con IA lista. Revisa los datos.';
+          estado.textContent = `Lectura IA lista (${fotosActuales.length} foto(s) empatadas).`;
           return;
         } catch (e) {
-          estado.textContent = 'Fallo IA, intentando lector local...';
+          estado.textContent = 'Falló IA, usando lector local...';
         }
       }
 
@@ -362,43 +402,58 @@
         return;
       }
 
-      estado.textContent = 'Mejorando imagen y leyendo...';
-      try {
-        const procesada = await preprocesarImagen(file);
-        const { data: { text } } = await Tesseract.recognize(procesada, 'spa', {
-          logger: (m) => {
-            if (m.status === 'recognizing text') {
-              estado.textContent = `Leyendo ticket... ${Math.round(m.progress * 100)}%`;
+      for (let i = 0; i < fotosActuales.length; i++) {
+        if (fotosActuales[i].texto) continue;
+        estado.textContent = `Leyendo foto ${i + 1} de ${fotosActuales.length}...`;
+        try {
+          const procesada = await preprocesarImagen(fotosActuales[i].file);
+          const { data: { text } } = await Tesseract.recognize(procesada, 'spa', {
+            logger: (m) => {
+              if (m.status === 'recognizing text') {
+                estado.textContent = `Foto ${i + 1}/${fotosActuales.length}: ${Math.round(m.progress * 100)}%`;
+              }
             }
-          }
-        });
-        document.getElementById('rawOcr').textContent = text;
-        document.getElementById('btnVerRaw').style.display = 'block';
-        autollenarDesdeTexto(text);
-        estado.textContent = 'Lectura lista. Revisa los datos (toca "Ver texto leído" si falta algo).';
-      } catch (err) {
-        estado.textContent = 'No se pudo leer la imagen; captura manualmente.';
+          });
+          fotosActuales[i].texto = text;
+        } catch (err) {
+          fotosActuales[i].texto = '';
+        }
       }
+
+      const textoEnlazado = enlazarTextos(fotosActuales.map((f) => f.texto));
+      document.getElementById('rawOcr').textContent = textoEnlazado;
+      document.getElementById('btnVerRaw').style.display = 'block';
+
+      empatarYAutollenar(fotosActuales.map((f) => f.texto), textoEnlazado);
+      estado.textContent = `${fotosActuales.length} foto(s) analizadas y empatadas. Puedes tomar otra (+) si falta un dato.`;
     }
 
-    function autollenarDesdeTexto(texto) {
-      // 1) Auto-detectar comercio si coincide con el texto
+    function enlazarTextos(textos) {
+      const vistas = new Set();
+      const unidas = [];
+      for (const txt of textos) {
+        for (const linea of String(txt || '').split(/\r?\n/)) {
+          const limpia = linea.trim();
+          if (limpia.length < 2) continue;
+          const norm = limpia.toLowerCase().replace(/\s+/g, ' ');
+          if (!vistas.has(norm)) {
+            vistas.add(norm);
+            unidas.push(limpia);
+          }
+        }
+      }
+      return unidas.join('\n');
+    }
+
+    function extraerCamposDeTexto(texto) {
+      const res = {};
       for (const [clave, regex] of DETECTORES_COMERCIO) {
         if (regex.test(texto) && catalogo[clave]) {
-          document.getElementById('buscarComercio').value = '';
-          filtrarComercios();
-          document.getElementById('comercio').value = clave;
-          renderCampos();
+          res._comercio = clave;
           break;
         }
       }
 
-      const setVal = (clave, val) => {
-        const el = document.getElementById('f_' + clave);
-        if (el && val && !el.value) el.value = val;
-      };
-
-      // 2) Fechas: dd/mes/yyyy (ej. 29/may/2026), yyyy-mm-dd o dd/mm/yyyy
       const MESES = { ene:'01', feb:'02', mar:'03', abr:'04', may:'05', jun:'06', jul:'07', ago:'08', sep:'09', oct:'10', nov:'11', dic:'12' };
       const mMesTxt = texto.match(/(\d{1,2})[\/\-]([a-z]{3})[\/\-](\d{2,4})/i);
       const mIso = texto.match(/(\d{4})[\/\-](\d{2})[\/\-](\d{2})/);
@@ -406,66 +461,97 @@
       if (mMesTxt && MESES[mMesTxt[2].toLowerCase()]) {
         const d = mMesTxt[1].padStart(2, '0');
         const y = mMesTxt[3].length === 2 ? '20' + mMesTxt[3] : mMesTxt[3];
-        setVal('fecha', `${y}-${MESES[mMesTxt[2].toLowerCase()]}-${d}`);
+        res.fecha = `${y}-${MESES[mMesTxt[2].toLowerCase()]}-${d}`;
       } else if (mIso) {
-        setVal('fecha', `${mIso[1]}-${mIso[2]}-${mIso[3]}`);
+        res.fecha = `${mIso[1]}-${mIso[2]}-${mIso[3]}`;
       } else if (mNum) {
         const y = mNum[3].length === 2 ? '20' + mNum[3] : mNum[3];
-        setVal('fecha', `${y}-${mNum[2]}-${mNum[1]}`);
+        res.fecha = `${y}-${mNum[2]}-${mNum[1]}`;
       }
 
-      // 3) Total: prioriza TOTAL A PAGAR / VENTA TOTAL / ultimo TOTAL (evita TOTAL BASE / SUBTOTAL)
       const mTotalPagar = texto.match(/(?:TOTAL\s+A\s+PAGAR|VENTA\s+TOTAL|IMPORTE\s+TOTAL)[\s:$MXN]*([\d,]+\.\d{2})/i);
       const totales = [...texto.matchAll(/(?<!SUB)(?:^|\n|\s)TOTAL(?!\s+BASE)[\s:$MXN]*([\d,]+\.\d{2})/gi)];
-      if (mTotalPagar) {
-        setVal('total', mTotalPagar[1].replace(/,/g, ''));
-      } else if (totales.length) {
-        setVal('total', totales[totales.length - 1][1].replace(/,/g, ''));
-      }
+      if (mTotalPagar) res.total = mTotalPagar[1].replace(/,/g, '');
+      else if (totales.length) res.total = totales[totales.length - 1][1].replace(/,/g, '');
 
-      // 4) URLs y codigos comunes
       const mUrl = texto.match(/https?:\/\/[^\s]+/i);
-      if (mUrl) setVal('portal_url', mUrl[0]);
+      if (mUrl) res.portal_url = mUrl[0];
 
       const mItu = texto.match(/ITU[:\s]+([A-Za-z0-9\-]{8,})/i);
-      if (mItu) setVal('itu', mItu[1]);
+      if (mItu) res.itu = mItu[1];
 
       const mEst = texto.match(/(?:EESS|ES|ESTACI[OÓ]N)[:.\s]+(\d{3,6})/i);
-      if (mEst) setVal('estacion', mEst[1]);
+      if (mEst) res.estacion = mEst[1];
 
       const mDv = texto.match(/(?:D[IÍ]GITO\s+VERIFICADOR|\bDV)[:\s]+(\d{2,4})/i);
-      if (mDv) setVal('digito_verificador', mDv[1]);
+      if (mDv) res.digito_verificador = mDv[1];
 
       const mRef = texto.match(/\bRef[:\s]+(\d{8,})/i);
-      if (mRef) setVal('referencia', mRef[1]);
+      if (mRef) res.referencia = mRef[1];
 
       const mTc = texto.match(/\bTC[#:\s]+(\d{15,25})/i);
-      if (mTc) setVal('tc', mTc[1]);
+      if (mTc) res.tc = mTc[1];
       const mTr = texto.match(/\bTR[#:\s]+(\d{2,6})/i);
-      if (mTr) setVal('tr', mTr[1]);
+      if (mTr) res.tr = mTr[1];
 
       const mLefties = texto.match(/(\d{5})\s+(\d{6})\s+(\d{2})/);
       if (mLefties) {
-        setVal('id_tienda', mLefties[1]);
-        setVal('ticket', mLefties[2]);
-        setVal('numero_caja', mLefties[3]);
+        res.id_tienda = mLefties[1];
+        res.ticket = mLefties[2];
+        res.numero_caja = mLefties[3];
       }
 
       const mTrans = texto.match(/Trans[:\s]+(\d+)/i);
-      if (mTrans) setVal('numero_operacion', mTrans[1]);
+      if (mTrans) res.numero_operacion = mTrans[1];
 
       const mCod = texto.match(/([A-Z0-9]{5}\s+[A-Z0-9]{5}\s+[A-Z0-9]{5}\s+[A-Z0-9]{5})/);
-      if (mCod) setVal('codigo_facturacion', mCod[1]);
+      if (mCod) res.codigo_facturacion = mCod[1];
 
       const mFolio = texto.match(/(?:FOLIO|FOL\.?\s*VTA|TICKET)[:\s#]+([A-Z0-9\-]{4,})/i);
       if (mFolio) {
-        setVal('folio', mFolio[1]);
-        setVal('folio_venta', mFolio[1]);
-        setVal('ticket', mFolio[1]);
+        res.folio = mFolio[1];
+        res.folio_venta = mFolio[1];
+        if (!res.ticket) res.ticket = mFolio[1];
       }
 
       const mWebId = texto.match(/WEB\s*ID[:\s]+([A-Z0-9\-]+)/i);
-      if (mWebId) setVal('web_id', mWebId[1]);
+      if (mWebId) res.web_id = mWebId[1];
+
+      return res;
+    }
+
+    function empatarYAutollenar(textos, textoEnlazado) {
+      // Extrae de cada foto individual y del texto enlazado, y elige el valor mas frecuente (consenso)
+      const candidatosPorCampo = {};
+      for (const fuente of [...textos, textoEnlazado]) {
+        const extraido = extraerCamposDeTexto(fuente);
+        for (const [k, v] of Object.entries(extraido)) {
+          if (!v) continue;
+          if (!candidatosPorCampo[k]) candidatosPorCampo[k] = {};
+          candidatosPorCampo[k][v] = (candidatosPorCampo[k][v] || 0) + 1;
+        }
+      }
+
+      const mejorDe = (k) => {
+        const mapa = candidatosPorCampo[k];
+        if (!mapa) return '';
+        return Object.entries(mapa).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0];
+      };
+
+      const comercioDetectado = mejorDe('_comercio');
+      if (comercioDetectado && catalogo[comercioDetectado]) {
+        document.getElementById('buscarComercio').value = '';
+        filtrarComercios();
+        document.getElementById('comercio').value = comercioDetectado;
+        renderCampos();
+      }
+
+      for (const k of Object.keys(candidatosPorCampo)) {
+        if (k === '_comercio') continue;
+        const el = document.getElementById('f_' + k);
+        const val = mejorDe(k);
+        if (el && val) el.value = val;
+      }
     }
 
     function obtenerTickets() {
@@ -503,10 +589,7 @@
       localStorage.setItem(STORAGE_TICKETS, JSON.stringify(lista));
 
       document.querySelectorAll('#campos input').forEach((el) => el.value = '');
-      document.getElementById('preview').style.display = 'none';
-      document.getElementById('estadoOcr').textContent = '';
-      document.getElementById('btnVerRaw').style.display = 'none';
-      document.getElementById('rawOcr').style.display = 'none';
+      limpiarFotos();
 
       if (clave === '_nuevo') iniciar();
       else renderLista();
