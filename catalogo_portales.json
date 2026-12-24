@@ -1,0 +1,346 @@
+{
+  "lefties": {
+    "nombre": "Lefties",
+    "categoria": "tienda",
+    "url": "https://www.lefties.com/integration/mectitofa/web/ticket?brand=R&locale=MX&market=MX",
+    "vigencia": "2 años",
+    "campos_ticket": ["id_tienda", "ticket", "numero_caja", "numero_operacion", "fecha", "total"],
+    "pistas": "Línea de 3 bloques (12796 005508 02 = id_tienda / ticket / numero_caja) y 'Trans: 8895' = numero_operacion."
+  },
+  "liverpool": {
+    "nombre": "Liverpool",
+    "categoria": "tienda",
+    "url": "https://facturacionclientes.liverpool.com.mx",
+    "vigencia": "Según ticket",
+    "campos_ticket": ["codigo_facturacion", "fecha", "total"],
+    "pistas": "Código de facturación alfanumérico de 20 caracteres (4 bloques de 5)."
+  },
+  "farmacias_del_ahorro": {
+    "nombre": "Farmacias del Ahorro",
+    "categoria": "tienda",
+    "url": "https://www.fahorro.com",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["itu", "fecha", "total"],
+    "pistas": "Código ITU impreso arriba del código de barras, incluir guiones."
+  },
+  "heb": {
+    "nombre": "HEB México",
+    "categoria": "tienda",
+    "url": "https://www.heb.com.mx",
+    "vigencia": "Mismo mes calendario",
+    "campos_ticket": ["sucursal", "folio", "fecha", "total"],
+    "pistas": "Sucursal arriba; folio y fecha abajo arriba del código de barras; Venta Total con centavos."
+  },
+  "oxxo": {
+    "nombre": "OXXO",
+    "categoria": "tienda",
+    "url": "https://www.oxxo.com",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["fecha", "folio_venta", "id_venta", "total"],
+    "pistas": "FOL.VTA: (~6 dígitos) y ID= (alfanumérico, ej. 10MON50MCZ2) abajo cerca del total."
+  },
+  "soriana": {
+    "nombre": "Soriana",
+    "categoria": "tienda",
+    "url": "https://www.soriana.com/facturacion-login",
+    "vigencia": "70 días naturales",
+    "campos_ticket": ["folio", "id_tienda", "numero_caja", "fecha", "total"],
+    "pistas": "Requiere cuenta en soriana.com. Tienda/caja arriba; folio y total abajo."
+  },
+  "7_eleven": {
+    "nombre": "7-Eleven",
+    "categoria": "tienda",
+    "url": "https://www.7-eleven.com.mx",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["ticket", "fecha", "total"],
+    "pistas": "Secuencia numérica larga (~35 dígitos) impresa debajo del código de barras."
+  },
+  "walmart": {
+    "nombre": "Walmart / Bodega Aurrera / Sam's Club",
+    "categoria": "tienda",
+    "url": "https://facturacion.walmartmexico.com.mx",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["tc", "tr", "fecha", "total"],
+    "pistas": "TC (número largo de 20-22 dígitos) y TR (3-5 dígitos junto a TDA#/OP#/TE#) cerca del código de barras."
+  },
+  "farmacias_guadalajara": {
+    "nombre": "Farmacias Guadalajara",
+    "categoria": "tienda",
+    "url": "https://www.farmaciasguadalajara.com",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["folio_factura", "numero_caja", "fecha", "ticket", "total"],
+    "pistas": "Folio largo con guiones, número de caja y No. de Ticket bajo el código de barras."
+  },
+  "home_depot": {
+    "nombre": "The Home Depot",
+    "categoria": "tienda",
+    "url": "https://facturacion.homedepot.com.mx",
+    "vigencia": "60 días naturales",
+    "campos_ticket": ["ticket", "fecha", "total"],
+    "pistas": "Código numérico de 22-23 dígitos debajo del código de barras."
+  },
+  "s_mart": {
+    "nombre": "S-Mart",
+    "categoria": "tienda",
+    "url": "https://www.supermercadossmart.com",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["ticket", "sucursal", "fecha", "total"],
+    "pistas": "Requiere cuenta; cadena numérica larga de 10 a 30 dígitos."
+  },
+  "merco": {
+    "nombre": "Merco",
+    "categoria": "tienda",
+    "url": "https://factura33.merco.mx",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["fecha", "folio", "sucursal", "total"],
+    "pistas": "Folio debajo de los datos de la tienda y número de sucursal en Nuevo León."
+  },
+  "costco": {
+    "nombre": "Costco / Costco Gas",
+    "categoria": "tienda",
+    "url": "https://www.costco.com.mx",
+    "vigencia": "Último día del mes en curso (gasolina)",
+    "campos_ticket": ["ticket", "total", "fecha"],
+    "pistas": "Número largo de ticket/orden debajo del código de barras y total exacto."
+  },
+  "oxxo_gas": {
+    "nombre": "OXXO Gas",
+    "categoria": "gasolinera",
+    "url": "https://facturacion.oxxogas.com/",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["estacion", "folio", "total", "fecha"],
+    "pistas": "Requiere cuenta. Estación, folio/ticket y monto total con centavos."
+  },
+  "petro_7": {
+    "nombre": "Petro-7",
+    "categoria": "gasolinera",
+    "url": "https://www.petro-7.com.mx",
+    "vigencia": "Mismo mes natural",
+    "campos_ticket": ["estacion", "folio", "web_id", "fecha", "total"],
+    "pistas": "No. de Estación, Folio y Web ID impresos en el ticket."
+  },
+  "orsan_mobil": {
+    "nombre": "Mobil / Orsan",
+    "categoria": "gasolinera",
+    "url": "https://mifactura.orsan.com.mx",
+    "vigencia": "Mismo mes de compra",
+    "campos_ticket": ["estacion", "ticket", "digito_verificador", "referencia", "fecha", "total"],
+    "pistas": "Requiere login. EESS (estación), Ticket, DV (3 dígitos) y Ref en el bloque central."
+  },
+  "bp": {
+    "nombre": "BP (BPme Web)",
+    "categoria": "gasolinera",
+    "url": "https://www.bp.com.mx",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["estacion", "folio", "web_id", "fecha", "total"],
+    "pistas": "Estación, Folio y Web ID. Esperar ~2 horas tras la carga."
+  },
+  "shell": {
+    "nombre": "Shell",
+    "categoria": "gasolinera",
+    "url": "https://facturacion.shell.com.mx",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["estacion", "folio", "web_id", "portal_url", "fecha", "total"],
+    "pistas": "Revisar si el ticket trae URL propia del franquiciatario; capturar Estación, Folio y Web ID."
+  },
+  "repsol": {
+    "nombre": "Repsol",
+    "categoria": "gasolinera",
+    "url": "https://factura.repsol.com.mx",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["estacion", "folio", "web_id", "fecha", "total"],
+    "pistas": "Estado/Ciudad/Estación, Folio y Web ID."
+  },
+  "g500": {
+    "nombre": "G500",
+    "categoria": "gasolinera",
+    "url": "https://www.g500network.com",
+    "vigencia": "Corta (horas/días según estación)",
+    "campos_ticket": ["estacion", "permiso_cre", "folio", "fecha", "total", "portal_url"],
+    "pistas": "Permiso CRE (PL/...) o estación, folio y monto."
+  },
+  "pemex_franquicia": {
+    "nombre": "Pemex / Mas Gas (Franquicias)",
+    "categoria": "gasolinera",
+    "url": "",
+    "vigencia": "72 horas a fin de mes según estación",
+    "campos_ticket": ["portal_url", "estacion", "folio", "digito_verificador", "web_id", "fecha", "total"],
+    "pistas": "No hay portal único; extraer siempre la URL/IP impresa en el ticket junto con Estación, Folio y DV/Web ID."
+  },
+  "mcdonalds": {
+    "nombre": "McDonald's",
+    "categoria": "comida",
+    "url": "https://www.facturacionmcdonalds.com.mx/",
+    "vigencia": "Mismo mes calendario",
+    "campos_ticket": ["id_tienda", "ticket", "numero_caja", "fecha", "total", "metodo_pago"],
+    "pistas": "No. Restaurante (4 dígitos) arriba; Ticket/ORD sin ceros a la izquierda; Caja y Total."
+  },
+  "el_pollo_loco": {
+    "nombre": "El Pollo Loco",
+    "categoria": "comida",
+    "url": "https://facturaepl.mx",
+    "vigencia": "Mismo mes",
+    "campos_ticket": ["sucursal", "folio", "numero_orden", "codigo_facturacion", "total", "fecha"],
+    "pistas": "Estado (Nuevo León) y sucursal, No. Ticket/Folio, Orden o Token si aplica."
+  },
+  "alsea_fastfood": {
+    "nombre": "Alsea (Starbucks, Burger King, Domino's)",
+    "categoria": "comida",
+    "url": "https://alsea.interfactura.com/",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["ticket", "id_tienda", "fecha", "total"],
+    "pistas": "No. Ticket (~9 dígitos) y No. Tienda (5 dígitos). Esperar 15-30 min tras consumo."
+  },
+  "alsea_restaurantes": {
+    "nombre": "Alsea (Vips, Chili's, Italianni's)",
+    "categoria": "comida",
+    "url": "https://alsea.interfactura.com/",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["ticket", "total", "fecha"],
+    "pistas": "No. Ticket (~18 dígitos) cerca del código de barras y Total SIN propina."
+  },
+  "kfc": {
+    "nombre": "KFC",
+    "categoria": "comida",
+    "url": "https://facturacion.prb.com.mx",
+    "vigencia": "72 horas a 7 días",
+    "campos_ticket": ["folio", "fecha", "total"],
+    "pistas": "Folio/Ticket de 16 dígitos, fecha (cuidar DD/MM/AAAA) y total."
+  },
+  "little_caesars": {
+    "nombre": "Little Caesars",
+    "categoria": "comida",
+    "url": "",
+    "vigencia": "Mismo día a fin de mes según franquicia",
+    "campos_ticket": ["portal_url", "sucursal", "folio", "fecha", "total"],
+    "pistas": "Extraer siempre la URL impresa abajo/reverso del ticket (cambia por franquicia)."
+  },
+  "toks": {
+    "nombre": "Toks",
+    "categoria": "comida",
+    "url": "https://efactura.toks.com.mx/",
+    "vigencia": "Mismo mes",
+    "campos_ticket": ["ticket", "total", "fecha"],
+    "pistas": "No. Ticket (14-15 dígitos en recuadro de asteriscos) y Total SIN propina."
+  },
+  "sanborns": {
+    "nombre": "Sanborns",
+    "categoria": "comida",
+    "url": "https://facturaelectronica.sanborns.com.mx/#/home",
+    "vigencia": "7 días naturales",
+    "campos_ticket": ["ticket", "total", "folio_seguridad", "fecha"],
+    "pistas": "No. Ticket (18-20 dígitos), importe SIN propina y folio de seguridad si aparece."
+  },
+  "wingstop": {
+    "nombre": "Wingstop",
+    "categoria": "comida",
+    "url": "https://www.wingstopmexico.com",
+    "vigencia": "Mes en curso / 30 días",
+    "campos_ticket": ["razon_social_emisor", "folio", "fecha", "total"],
+    "pistas": "Razón social de la sucursal en el encabezado, referencia/ticket, fecha y total SIN propina."
+  },
+  "las_alitas": {
+    "nombre": "Las Alitas",
+    "categoria": "comida",
+    "url": "",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["portal_url", "sucursal", "folio", "fecha", "total"],
+    "pistas": "Sucursal, No. Ticket/Folio, fecha y total SIN propina; revisar URL en el ticket."
+  },
+  "uber_eats": {
+    "nombre": "Uber Eats",
+    "categoria": "comida",
+    "url": "https://riders.uber.com/tax-profiles",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["id_pedido", "fecha", "total"],
+    "pistas": "ID del pedido desde historial/correo."
+  },
+  "didi_food": {
+    "nombre": "DiDi Food",
+    "categoria": "comida",
+    "url": "",
+    "vigencia": "Mes en curso / primeros días del siguiente",
+    "campos_ticket": ["id_pedido", "fecha", "total"],
+    "pistas": "Se solicita directo en la app: Mi cuenta > Pedidos/Recibos > Solicitar factura."
+  },
+  "farmacias_benavides": {
+    "nombre": "Farmacias Benavides",
+    "categoria": "mediano",
+    "url": "https://e-facturate.com/benavides/",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["referencia", "total", "fecha"],
+    "pistas": "Número de referencia largo impreso debajo del código de barras y monto total exacto."
+  },
+  "autozone": {
+    "nombre": "AutoZone",
+    "categoria": "mediano",
+    "url": "https://www.autozone.com.mx/lp/factura-electronica",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["folio", "fecha", "total"],
+    "pistas": "Cadena numérica de 16 dígitos justo debajo del código de barras (no confundir con el número superior)."
+  },
+  "office_depot": {
+    "nombre": "Office Depot",
+    "categoria": "mediano",
+    "url": "https://facturacion.officedepot.com.mx/",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["itu", "total", "fecha"],
+    "pistas": "Código ITU (~30 caracteres) en la parte inferior cerca del código de barras y monto total."
+  },
+  "tim_hortons": {
+    "nombre": "Tim Hortons",
+    "categoria": "mediano",
+    "url": "https://www.timhortonsmx.com",
+    "vigencia": "Mismo mes en curso",
+    "campos_ticket": ["sucursal", "numero_orden", "fecha", "total"],
+    "pistas": "Número de sucursal, número de ticket/orden con guiones (ej. 8521-200003) arriba del ticket y total con 2 decimales."
+  },
+  "cinepolis": {
+    "nombre": "Cinépolis",
+    "categoria": "mediano",
+    "url": "https://www.cinepolis.com",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["sucursal", "folio", "fecha", "total"],
+    "pistas": "Número de cine/complejo, número de transacción/folio, fecha y monto total."
+  },
+  "cinemex": {
+    "nombre": "Cinemex",
+    "categoria": "mediano",
+    "url": "https://cinemex.com",
+    "vigencia": "Mes en curso",
+    "campos_ticket": ["sucursal", "ticket", "fecha", "total"],
+    "pistas": "Código/número de complejo, número de ticket/folio, fecha y monto."
+  },
+  "petco": {
+    "nombre": "Petco",
+    "categoria": "mediano",
+    "url": "https://www.petco.com.mx",
+    "vigencia": "30 días naturales / mismo mes",
+    "campos_ticket": ["folio", "total", "fecha"],
+    "pistas": "Número de ticket/folio abajo del comprobante y total exacto."
+  },
+  "suburbia": {
+    "nombre": "Suburbia",
+    "categoria": "mediano",
+    "url": "https://www.suburbia.com.mx",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["codigo_facturacion", "total", "fecha"],
+    "pistas": "Código de facturación alfanumérico debajo del código de barras (sistema grupo Liverpool)."
+  },
+  "krispy_kreme": {
+    "nombre": "Krispy Kreme",
+    "categoria": "mediano",
+    "url": "https://www.krispykreme.com.mx",
+    "vigencia": "Mismo mes calendario",
+    "campos_ticket": ["sucursal", "ticket", "fecha", "total"],
+    "pistas": "Tienda/sucursal, Trans# / # de Ticket (5-15 dígitos), fecha y total."
+  },
+  "caffenio": {
+    "nombre": "Caffenio",
+    "categoria": "mediano",
+    "url": "https://facturaciondrive.caffenio.com",
+    "vigencia": "30 días naturales",
+    "campos_ticket": ["sucursal", "folio", "codigo_facturacion", "fecha", "total"],
+    "pistas": "Folio de transacción, Código de facturación (distinto al folio) y sucursal Drive."
+  }
+}
