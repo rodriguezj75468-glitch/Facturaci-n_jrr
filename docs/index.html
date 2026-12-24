@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Tickets</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --txt:#f8fafc; --muted:#94a3b8; --pri:#2563eb; --ok:#16a34a; --brd:#334155; }
+    * { box-sizing:border-box; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--txt); padding:14px; max-width:480px; margin-inline:auto; }
+    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    h1 { font-size:1.25rem; margin:0; }
+    .card { background:var(--card); border:1px solid var(--brd); border-radius:16px; padding:14px; margin-bottom:14px; }
+    label { display:block; font-size:.82rem; color:var(--muted); margin:10px 0 4px; }
+    input, select { width:100%; padding:11px; border-radius:10px; border:1px solid var(--brd); background:#0b1220; color:var(--txt); font-size:1rem; }
+    .btn { width:100%; padding:13px; border:0; border-radius:12px; font-size:1rem; font-weight:600; cursor:pointer; margin-top:12px; color:#fff; background:var(--pri); }
+    .btn.cam { background:#0284c7; margin-top:0; display:flex; align-items:center; justify-content:center; gap:8px; }
+    .btn.ok { background:var(--ok); }
+    .btn.sec { background:#334155; }
+    .btn.sm { padding:8px 10px; font-size:.85rem; margin-top:0; width:auto; }
+    .row { display:flex; gap:8px; margin-top:10px; }
+    .row > * { flex:1; }
+    #foto { display:none; }
+    #preview { width:100%; max-height:180px; object-fit:contain; border-radius:10px; margin-top:10px; display:none; background:#0b1220; }
+    #estadoOcr { font-size:.82rem; color:#93c5fd; margin-top:8px; text-align:center; min-height:18px; }
+    .item { background:#0b1220; border:1px solid var(--brd); border-radius:10px; padding:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .item-info { font-size:.88rem; line-height:1.35; }
+    .item-sub { font-size:.78rem; color:var(--muted); }
+    .del { background:transparent; border:0; color:#f87171; font-size:1.1rem; cursor:pointer; padding:4px 8px; }
+    .ayuda-btn { background:#334155; color:#cbd5e1; border:0; border-radius:99px; width:26px; height:26px; font-weight:700; cursor:pointer; }
+    #ayudaBox { display:none; font-size:.8rem; color:#93c5fd; background:#0b1220; padding:10px; border-radius:10px; margin-top:8px; line-height:1.4; }
+    #ayudaBox a { color:#60a5fa; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h1>Nuevo Ticket</h1>
+    <button class="ayuda-btn" onclick="toggleAyuda()" title="Guía rápida">?</button>
+  </div>
+
+  <div class="card">
+    <input id="foto" type="file" accept="image/*" capture="environment" onchange="procesarFoto(event)" />
+    <button class="btn cam" onclick="document.getElementById('foto').click()">📷 Tomar o subir foto</button>
+    <img id="preview" alt="Ticket" />
+    <div id="estadoOcr"></div>
+
+    <label for="comercio">Comercio</label>
+    <select id="comercio" onchange="renderCampos()"></select>
+    <div id="ayudaBox"></div>
+
+    <div id="campos"></div>
+
+    <button class="btn ok" onclick="guardarTicket()">Guardar ticket</button>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>Tickets (<span id="contador">0</span>)</strong>
+      <button class="btn sec sm" onclick="copiarTexto()">Copiar texto</button>
+    </div>
+    <div id="lista"></div>
+    <div class="row">
+      <button class="btn sec" onclick="descargar('txt')">Bajar .txt</button>
+      <button class="btn sec" onclick="descargar('json')">Bajar .json</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_TICKETS = 'facturador_tickets_v1';
+    const STORAGE_TIENDAS = 'facturador_tiendas_extra_v1';
+    let catalogo = {};
+
+    const ETIQUETAS = {
+      id_tienda: 'ID de tienda',
+      ticket: 'Número de ticket',
+      numero_caja: 'Número de caja',
+      numero_operacion: 'Número de operación',
+      codigo_facturacion: 'Código de facturación',
+      itu: 'ITU',
+      sucursal: 'Sucursal',
+      folio: 'Folio',
+      folio_venta: 'Folio de venta',
+      id_venta: 'ID de venta',
+      folio_factura: 'Folio de factura',
+      tc: 'TC (Número de ticket)',
+      tr: 'TR (# Transacción)',
+      estacion: 'Estación',
+      web_id: 'Web ID',
+      digito_verificador: 'Dígito verificador (DV)',
+      referencia: 'Referencia',
+      permiso_cre: 'Permiso CRE',
+      portal_url: 'URL del portal',
+      numero_orden: 'Número de orden',
+      metodo_pago: 'Forma de pago',
+      folio_seguridad: 'Folio de seguridad',
+      razon_social_emisor: 'Razón social sucursal',
+      id_pedido: 'ID de pedido',
+      fecha: 'Fecha',
+      total: 'Total'
+    };
+
+    async function iniciar() {
+      try {
+        const res = await fetch('./catalogo_portales.json?v=' + Date.now());
+        catalogo = await res.json();
+      } catch (e) {
+        catalogo = {};
+      }
+      const extra = JSON.parse(localStorage.getItem(STORAGE_TIENDAS) || '{}');
+      catalogo = { ...catalogo, ...extra };
+
+      const sel = document.getElementById('comercio');
+      sel.innerHTML = '';
+      for (const [clave, info] of Object.entries(catalogo)) {
+        const opt = document.createElement('option');
+        opt.value = clave;
+        opt.textContent = info.nombre || clave;
+        sel.appendChild(opt);
+      }
+      const otro = document.createElement('option');
+      otro.value = '_nuevo';
+      otro.textContent = '+ Otro comercio';
+      sel.appendChild(otro);
+
+      renderCampos();
+      renderLista();
+    }
+
+    function toggleAyuda() {
+      const box = document.getElementById('ayudaBox');
+      box.style.display = box.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function renderCampos() {
+      const clave = document.getElementById('comercio').value;
+      const cont = document.getElementById('campos');
+      const ayuda = document.getElementById('ayudaBox');
+      cont.innerHTML = '';
+
+      if (clave === '_nuevo') {
+        ayuda.textContent = 'Agrega el nombre y URL del portal del comercio.';
+        cont.innerHTML = `
+          <label>Comercio</label><input id="f_nombre_tienda" placeholder="Ej. Oxxo" />
+          <label>URL portal (opcional)</label><input id="f_portal_url" placeholder="https://..." />
+          <label>Fecha</label><input id="f_fecha" type="date" />
+          <label>Folio / Ticket</label><input id="f_folio" />
+          <label>Total</label><input id="f_total" type="number" step="0.01" />
+        `;
+        return;
+      }
+
+      const info = catalogo[clave] || {};
+      const textoPista = info.pistas || info.reglas_lectura || '';
+      const textoVig = info.vigencia ? `Vigencia: ${info.vigencia}.` : '';
+      const linkHtml = info.url ? `<br><a href="${info.url}" target="_blank" rel="noopener">Abrir portal ↗</a>` : '';
+      ayuda.innerHTML = `${textoPista} ${textoVig}${linkHtml}`.trim() || 'Sin guía adicional.';
+
+      for (const item of (info.campos_ticket || [])) {
+        const cClave = typeof item === 'string' ? item : item.clave_json;
+        const cEtiq = typeof item === 'string' ? (ETIQUETAS[item] || item) : item.etiqueta;
+        const cTipo = typeof item === 'string'
+          ? (cClave === 'fecha' ? 'date' : (cClave === 'total' ? 'number' : 'text'))
+          : item.tipo;
+
+        const lbl = document.createElement('label');
+        lbl.textContent = cEtiq;
+        const inp = document.createElement('input');
+        inp.id = 'f_' + cClave;
+        inp.dataset.clave = cClave;
+        inp.type = cTipo === 'date' ? 'date' : (cTipo === 'number' ? 'number' : 'text');
+        if (cTipo === 'number') inp.step = 'any';
+        cont.append(lbl, inp);
+      }
+    }
+
+    async function procesarFoto(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+
+      const prev = document.getElementById('preview');
+      prev.src = URL.createObjectURL(file);
+      prev.style.display = 'block';
+
+      const estado = document.getElementById('estadoOcr');
+      estado.textContent = 'Leyendo ticket...';
+
+      if (typeof Tesseract === 'undefined') {
+        estado.textContent = 'OCR no disponible; captura los datos abajo.';
+        return;
+      }
+
+      try {
+        const { data: { text } } = await Tesseract.recognize(file, 'spa', {
+          logger: (m) => {
+            if (m.status === 'recognizing text') {
+              estado.textContent = `Leyendo ticket... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+        autollenarDesdeTexto(text);
+        estado.textContent = 'Lectura lista. Revisa los datos.';
+      } catch (err) {
+        estado.textContent = 'No se pudo leer la imagen; captura manualmente.';
+      }
+    }
+
+    function autollenarDesdeTexto(texto) {
+      const setVal = (clave, val) => {
+        const el = document.getElementById('f_' + clave);
+        if (el && val) el.value = val;
+      };
+
+      const mFecha = texto.match(/(\d{2})[\/\-](\d{2})[\/\-](\d{2,4})/);
+      if (mFecha) {
+        const anio = mFecha[3].length === 2 ? '20' + mFecha[3] : mFecha[3];
+        setVal('fecha', `${anio}-${mFecha[2]}-${mFecha[1]}`);
+      }
+
+      const mTotal = texto.match(/TOTAL[\s:A-Z$]*([\d,]+\.\d{2})/i) || texto.match(/\$\s*([\d,]+\.\d{2})/);
+      if (mTotal) setVal('total', mTotal[1].replace(/,/g, ''));
+
+      const mUrl = texto.match(/https?:\/\/[^\s]+/i);
+      if (mUrl) setVal('portal_url', mUrl[0]);
+
+      const mItu = texto.match(/ITU[:\s]+([A-Za-z0-9\-]+)/i);
+      if (mItu) setVal('itu', mItu[1]);
+
+      const mLefties = texto.match(/(\d{5})\s+(\d{6})\s+(\d{2})/);
+      if (mLefties) {
+        setVal('id_tienda', mLefties[1]);
+        setVal('ticket', mLefties[2]);
+        setVal('numero_caja', mLefties[3]);
+      }
+
+      const mTrans = texto.match(/Trans[:\s]+(\d+)/i);
+      if (mTrans) setVal('numero_operacion', mTrans[1]);
+
+      const mCod = texto.match(/([A-Z0-9]{5}\s+[A-Z0-9]{5}\s+[A-Z0-9]{5}\s+[A-Z0-9]{5})/);
+      if (mCod) setVal('codigo_facturacion', mCod[1]);
+
+      const mFolio = texto.match(/(?:FOLIO|FOL\.VTA|TICKET)[:\s#]+([A-Z0-9\-]+)/i);
+      if (mFolio) {
+        setVal('folio', mFolio[1]);
+        setVal('folio_venta', mFolio[1]);
+      }
+
+      const mWebId = texto.match(/WEB\s*ID[:\s]+([A-Z0-9\-]+)/i);
+      if (mWebId) setVal('web_id', mWebId[1]);
+    }
+
+    function obtenerTickets() {
+      return JSON.parse(localStorage.getItem(STORAGE_TICKETS) || '[]');
+    }
+
+    function guardarTicket() {
+      const clave = document.getElementById('comercio').value;
+      const ticket = {};
+
+      if (clave === '_nuevo') {
+        const nombre = document.getElementById('f_nombre_tienda').value.trim();
+        if (!nombre) return alert('Escribe el nombre del comercio');
+        const url = document.getElementById('f_portal_url').value.trim();
+        const nuevaClave = nombre.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+
+        const extra = JSON.parse(localStorage.getItem(STORAGE_TIENDAS) || '{}');
+        extra[nuevaClave] = { nombre, url, campos_ticket: ['fecha', 'folio', 'total'] };
+        localStorage.setItem(STORAGE_TIENDAS, JSON.stringify(extra));
+
+        ticket.comercio = nombre;
+        if (url) ticket.portal_url = url;
+        ticket.fecha = document.getElementById('f_fecha').value;
+        ticket.folio = document.getElementById('f_folio').value.trim();
+        ticket.total = document.getElementById('f_total').value;
+      } else {
+        ticket.comercio = catalogo[clave]?.nombre || clave;
+        document.querySelectorAll('#campos input').forEach((inp) => {
+          if (inp.value.trim() !== '') ticket[inp.dataset.clave] = inp.value.trim();
+        });
+      }
+
+      const lista = obtenerTickets();
+      lista.unshift(ticket);
+      localStorage.setItem(STORAGE_TICKETS, JSON.stringify(lista));
+
+      document.querySelectorAll('#campos input').forEach((el) => el.value = '');
+      document.getElementById('preview').style.display = 'none';
+      document.getElementById('estadoOcr').textContent = '';
+
+      if (clave === '_nuevo') iniciar();
+      else renderLista();
+    }
+
+    function borrarTicket(idx) {
+      const lista = obtenerTickets();
+      lista.splice(idx, 1);
+      localStorage.setItem(STORAGE_TICKETS, JSON.stringify(lista));
+      renderLista();
+    }
+
+    function renderLista() {
+      const lista = obtenerTickets();
+      document.getElementById('contador').textContent = lista.length;
+      const cont = document.getElementById('lista');
+      cont.innerHTML = '';
+      lista.forEach((t, i) => {
+        const div = document.createElement('div');
+        div.className = 'item';
+        const resumen = Object.entries(t)
+          .filter(([k]) => k !== 'comercio' && k !== 'fecha' && k !== 'total')
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(' · ');
+        div.innerHTML = `
+          <div class="item-info">
+            <div><strong>${t.comercio || 'Ticket'}</strong> · $${t.total || '?'}</div>
+            <div class="item-sub">${t.fecha || ''} ${resumen ? '· ' + resumen : ''}</div>
+          </div>
+          <button class="del" onclick="borrarTicket(${i})">✕</button>
+        `;
+        cont.appendChild(div);
+      });
+    }
+
+    function formatearTexto(lista) {
+      return lista.map((t) => {
+        const lines = ['=== TICKET ===', `comercio: ${t.comercio || 'Comercio'}`];
+        for (const [k, v] of Object.entries(t)) {
+          if (k !== 'comercio' && v !== '') lines.push(`${k}: ${v}`);
+        }
+        return lines.join('\n');
+      }).join('\n\n');
+    }
+
+    async function copiarTexto() {
+      const txt = formatearTexto(obtenerTickets());
+      if (!txt) return alert('No hay tickets');
+      await navigator.clipboard.writeText(txt);
+      alert('Copiado');
+    }
+
+    function descargar(tipo) {
+      const lista = obtenerTickets();
+      const contenido = tipo === 'json' ? JSON.stringify(lista, null, 2) : formatearTexto(lista);
+      const blob = new Blob([contenido], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = tipo === 'json' ? 'tickets.json' : 'tickets.txt';
+      a.click();
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>
